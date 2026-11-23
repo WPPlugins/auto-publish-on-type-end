@@ -1,0 +1,87 @@
+# Copyright (C) 2026 Daisuke Kuramoto
+# This file is distributed under the GPLv2 or later.
+msgid ""
+msgstr ""
+"Project-Id-Version: Auto Publish on Type End 1.0.0\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/auto-publish-on-type-end\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-11-19T00:00:00+09:00\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"X-Generator: Manual\n"
+"X-Domain: auto-publish-on-type-end\n"
+
+#: auto-publish-on-type-end.php:46
+msgid "Auto Publish on Type End Settings"
+msgstr ""
+
+#: auto-publish-on-type-end.php:47
+msgid "Auto Publish"
+msgstr ""
+
+#: auto-publish-on-type-end.php:76
+msgid "General Behavior"
+msgstr ""
+
+#: auto-publish-on-type-end.php:83
+msgid "Enable Auto Save / Publish"
+msgstr ""
+
+#: auto-publish-on-type-end.php:91
+msgid "Target Post Status"
+msgstr ""
+
+#: auto-publish-on-type-end.php:99
+msgid "Typing Idle Delay"
+msgstr ""
+
+#: auto-publish-on-type-end.php:136
+msgid "Enable real-time saving/publishing when typing stops."
+msgstr ""
+
+#: auto-publish-on-type-end.php:139
+msgid "Disable to restore standard WordPress periodic autosave behavior."
+msgstr ""
+
+#: auto-publish-on-type-end.php:153
+msgid "Published posts only (Recommended / Safe)"
+msgstr ""
+
+#: auto-publish-on-type-end.php:155
+msgid "Immediately updates already published posts. Drafts, scheduled, and private posts are saved while keeping their current status."
+msgstr ""
+
+#: auto-publish-on-type-end.php:161
+msgid "Publish drafts immediately (Real-time blogging mode)"
+msgstr ""
+
+#: auto-publish-on-type-end.php:163
+msgid "Warning: New posts and drafts will be immediately published to the public as soon as you stop typing. Scheduled and private statuses are still preserved."
+msgstr ""
+
+#: auto-publish-on-type-end.php:176
+msgid "milliseconds (ms)"
+msgstr ""
+
+#: auto-publish-on-type-end.php:178
+msgid "Wait time after typing stops before triggering save/publish (1000 ms = 1 second). Default: 800 ms."
+msgstr ""
+
+#: auto-publish-on-type-end.php:196
+msgid "Save Settings"
+msgstr ""
+
+#: auto-publish-on-type-end.php:210
+msgid "Settings"
+msgstr ""
+
+#: auto-publish-on-type-end.php:303
+msgid "Overwrite blocked because a newer revision was saved from another device or tab. Please copy your current text to a safe place and reload the page."
+msgstr ""
+
+#: assets/js/auto-publish.js:61
+msgid "You are currently offline. Auto-saving is paused until your internet connection is restored."
+msgstr ""
