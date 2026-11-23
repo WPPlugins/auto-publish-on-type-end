@@ -17,12 +17,24 @@ try {
 wp.domReady( function () {
 	const { __ } = wp.i18n;
 	const config = window.apoteConfig || {
-		enabled: false,
+		enabled: 0,
+		postTypes: [ 'post' ],
 		publishMode: 'published_only',
 		typingInterval: 800,
 	};
 
-	if ( ! config.enabled ) {
+	const isEnabled = config.enabled === true || config.enabled === 1 || config.enabled === '1';
+	if ( ! isEnabled ) {
+		return;
+	}
+
+	// Double-check on the client side that the current post type is allowed.
+	const initialPostType = wp.data.select( 'core/editor' ).getCurrentPostType();
+	if (
+		initialPostType &&
+		Array.isArray( config.postTypes ) &&
+		! config.postTypes.includes( initialPostType )
+	) {
 		return;
 	}
 
@@ -110,7 +122,6 @@ wp.domReady( function () {
 				: null;
 			const restBase = postTypeObj && postTypeObj.rest_base ? postTypeObj.rest_base : null;
 
-			// Match only the specific post endpoint (e.g., /wp/v2/posts/123 or /wp/v2/posts for initial creation)
 			const isTargetPostRequest =
 				postId &&
 				restBase &&
@@ -209,10 +220,10 @@ wp.domReady( function () {
 		const isSaving = currentEditorSelect.isSavingPost();
 		const isAutosaving = currentEditorSelect.isAutosavingPost();
 
-		// Guard clause: skip if editor save/dirty states have not changed.
 		if ( isDirty === prevIsDirty && isSaving === prevIsSaving ) {
 			return;
 		}
+
 		prevIsDirty = isDirty;
 		prevIsSaving = isSaving;
 

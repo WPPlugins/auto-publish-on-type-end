@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Auto Publish on Type End
  * Description:       Automatically publishes or updates posts in the block editor immediately after typing stops, featuring IME composition detection, offline protection, and optimistic concurrency control.
- * Version:           1.0.0
+ * Version:           1.1.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Daisuke Kuramoto
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'APOTE_VERSION', '1.0.0' );
+define( 'APOTE_VERSION', '1.1.0' );
 define( 'APOTE_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'APOTE_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 
@@ -28,11 +28,57 @@ define( 'APOTE_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 function apote_get_options() {
 	$defaults = array(
 		'enabled'         => 0,
-		'publish_mode'    => 'published_only', // 'published_only' or 'all_drafts'
+		'post_types'      => array( 'post' ),
+		'publish_mode'    => 'published_only',
 		'typing_interval' => 800,
+		'revision_mode'   => 'default',
 	);
 	$options  = get_option( 'apote_settings', $defaults );
-	return wp_parse_args( $options, $defaults );
+	$parsed   = wp_parse_args( $options, $defaults );
+
+	if ( ! is_array( $parsed['post_types'] ) ) {
+		$parsed['post_types'] = array();
+	}
+
+	return $parsed;
+}
+
+/**
+ * Retrieve eligible block-editor-compatible post types.
+ *
+ * @return array Associative array of post_type => WP_Post_Type object.
+ */
+function apote_get_eligible_post_types() {
+	$post_types = get_post_types(
+		array(
+			'show_in_rest' => true,
+			'show_ui'      => true,
+		),
+		'objects'
+	);
+
+	// Exclude internal/non-standard post types like attachments or reusable blocks.
+	$excluded = array( 'attachment', 'wp_block', 'wp_template', 'wp_template_part', 'wp_navigation' );
+	foreach ( $excluded as $slug ) {
+		unset( $post_types[ $slug ] );
+	}
+
+	return $post_types;
+}
+
+/**
+ * Check if auto-publish is active for a specific post type.
+ *
+ * @param string $post_type Post type slug.
+ * @return bool
+ */
+function apote_is_enabled_for_post_type( $post_type ) {
+	$options = apote_get_options();
+	if ( empty( $options['enabled'] ) || empty( $post_type ) ) {
+		return false;
+	}
+
+	return in_array( $post_type, $options['post_types'], true );
 }
 
 // =========================================================================
@@ -66,8 +112,10 @@ function apote_settings_init() {
 			'sanitize_callback' => 'apote_sanitize_settings',
 			'default'           => array(
 				'enabled'         => 0,
+				'post_types'      => array( 'post' ),
 				'publish_mode'    => 'published_only',
 				'typing_interval' => 800,
+				'revision_mode'   => 'default',
 			),
 		)
 	);
@@ -88,6 +136,14 @@ function apote_settings_init() {
 	);
 
 	add_settings_field(
+		'post_types',
+		__( 'Target Post Types', 'auto-publish-on-type-end' ),
+		'apote_post_types_field_html',
+		'auto-publish-on-type-end',
+		'apote_main_section'
+	);
+
+	add_settings_field(
 		'publish_mode',
 		__( 'Target Post Status', 'auto-publish-on-type-end' ),
 		'apote_publish_mode_field_html',
@@ -99,6 +155,14 @@ function apote_settings_init() {
 		'typing_interval',
 		__( 'Typing Idle Delay', 'auto-publish-on-type-end' ),
 		'apote_interval_field_html',
+		'auto-publish-on-type-end',
+		'apote_main_section'
+	);
+
+	add_settings_field(
+		'revision_mode',
+		__( 'Post Revisions Control', 'auto-publish-on-type-end' ),
+		'apote_revision_mode_field_html',
 		'auto-publish-on-type-end',
 		'apote_main_section'
 	);
@@ -114,6 +178,16 @@ function apote_sanitize_settings( $input ) {
 	$sanitized            = array();
 	$sanitized['enabled'] = ! empty( $input['enabled'] ) ? 1 : 0;
 
+	// Sanitize post_types array against eligible registered post types.
+	$eligible_slugs          = array_keys( apote_get_eligible_post_types() );
+	$raw_post_types          = isset( $input['post_types'] ) && is_array( $input['post_types'] ) ? $input['post_types'] : array();
+	$sanitized['post_types'] = array_values(
+		array_intersect(
+			array_map( 'sanitize_key', $raw_post_types ),
+			$eligible_slugs
+		)
+	);
+
 	$allowed_modes             = array( 'published_only', 'all_drafts' );
 	$mode                      = isset( $input['publish_mode'] ) ? sanitize_key( $input['publish_mode'] ) : 'published_only';
 	$sanitized['publish_mode'] = in_array( $mode, $allowed_modes, true ) ? $mode : 'published_only';
@@ -125,6 +199,10 @@ function apote_sanitize_settings( $input ) {
 		$interval = 60000;
 	}
 	$sanitized['typing_interval'] = $interval;
+
+	$allowed_rev_modes          = array( 'default', 'disable_when_active', 'always_disable' );
+	$rev_mode                   = isset( $input['revision_mode'] ) ? sanitize_key( $input['revision_mode'] ) : 'default';
+	$sanitized['revision_mode'] = in_array( $rev_mode, $allowed_rev_modes, true ) ? $rev_mode : 'default';
 
 	return $sanitized;
 }
@@ -142,6 +220,28 @@ function apote_enabled_field_html() {
 	<p class="description">
 		<?php esc_html_e( 'Disable to restore standard WordPress periodic autosave behavior.', 'auto-publish-on-type-end' ); ?>
 	</p>
+	<?php
+}
+
+/**
+ * Render the Target Post Types checkboxes field.
+ */
+function apote_post_types_field_html() {
+	$options    = apote_get_options();
+	$post_types = apote_get_eligible_post_types();
+	?>
+	<fieldset>
+		<?php foreach ( $post_types as $slug => $post_type_obj ) : ?>
+			<label style="display: block; margin-bottom: 6px;">
+				<input type="checkbox" name="apote_settings[post_types][]" value="<?php echo esc_attr( $slug ); ?>" <?php checked( in_array( $slug, $options['post_types'], true ) ); ?> />
+				<?php echo esc_html( $post_type_obj->labels->name ); ?>
+				<code>(<?php echo esc_html( $slug ); ?>)</code>
+			</label>
+		<?php endforeach; ?>
+		<p class="description">
+			<?php esc_html_e( 'Select which post types should use real-time saving/publishing. Unchecked post types (such as Pages) will retain standard WordPress editor behavior.', 'auto-publish-on-type-end' ); ?>
+		</p>
+	</fieldset>
 	<?php
 }
 
@@ -186,6 +286,43 @@ function apote_interval_field_html() {
 }
 
 /**
+ * Render the Post Revisions Control field.
+ */
+function apote_revision_mode_field_html() {
+	$options = apote_get_options();
+
+	if ( defined( 'WP_POST_REVISIONS' ) && false === WP_POST_REVISIONS ) {
+		?>
+		<p class="description">
+			<strong><?php esc_html_e( 'Note: Post revisions are already disabled globally via WP_POST_REVISIONS in your wp-config.php file.', 'auto-publish-on-type-end' ); ?></strong>
+		</p>
+		<?php
+		return;
+	}
+	?>
+	<fieldset>
+		<label>
+			<input type="radio" name="apote_settings[revision_mode]" value="default" <?php checked( 'default', $options['revision_mode'] ); ?> />
+			<?php esc_html_e( 'Use WordPress default revision settings', 'auto-publish-on-type-end' ); ?>
+		</label>
+		<br /><br />
+		<label>
+			<input type="radio" name="apote_settings[revision_mode]" value="disable_when_active" <?php checked( 'disable_when_active', $options['revision_mode'] ); ?> />
+			<strong><?php esc_html_e( 'Disable revisions while Auto Save / Publish is enabled (Recommended)', 'auto-publish-on-type-end' ); ?></strong>
+			<p class="description" style="margin-left: 24px;">
+				<?php esc_html_e( 'Prevents database bloat caused by frequent saves during typing. Revisions automatically resume if you turn off Auto Save / Publish.', 'auto-publish-on-type-end' ); ?>
+			</p>
+		</label>
+		<br />
+		<label>
+			<input type="radio" name="apote_settings[revision_mode]" value="always_disable" <?php checked( 'always_disable', $options['revision_mode'] ); ?> />
+			<?php esc_html_e( 'Always disable revisions across the site', 'auto-publish-on-type-end' ); ?>
+		</label>
+	</fieldset>
+	<?php
+}
+
+/**
  * Render the settings page HTML.
  */
 function apote_options_page_html() {
@@ -220,19 +357,49 @@ function apote_add_action_links( $links ) {
 }
 
 // =========================================================================
-// 2. Block Editor Script & Concurrency Protection
+// 2. Post Revisions Control
+// =========================================================================
+
+add_filter( 'wp_revisions_to_keep', 'apote_control_post_revisions', 10, 2 );
+/**
+ * Dynamically disable post revisions based on plugin settings to prevent DB bloat.
+ *
+ * @param int     $num  Number of revisions to store.
+ * @param WP_Post $post Post object.
+ * @return int
+ */
+function apote_control_post_revisions( $num, $post ) {
+	$options = apote_get_options();
+
+	if ( 'always_disable' === $options['revision_mode'] ) {
+		return 0;
+	}
+
+	if ( 'disable_when_active' === $options['revision_mode'] ) {
+		$post_type = isset( $post->post_type ) ? $post->post_type : '';
+		if ( apote_is_enabled_for_post_type( $post_type ) ) {
+			return 0;
+		}
+	}
+
+	return $num;
+}
+
+// =========================================================================
+// 3. Block Editor Script & Concurrency Protection
 // =========================================================================
 
 add_action( 'enqueue_block_editor_assets', 'apote_enqueue_editor_script' );
 /**
- * Enqueue block editor script and pass localized configuration.
+ * Enqueue block editor script only when enabled for the current post type.
  */
 function apote_enqueue_editor_script() {
-	$options = apote_get_options();
-
-	if ( empty( $options['enabled'] ) ) {
+	$current_post_type = get_post_type();
+	if ( ! apote_is_enabled_for_post_type( $current_post_type ) ) {
 		return;
 	}
+
+	$options = apote_get_options();
 
 	wp_enqueue_script(
 		'apote-editor-script',
@@ -246,7 +413,8 @@ function apote_enqueue_editor_script() {
 		'apote-editor-script',
 		'apoteConfig',
 		array(
-			'enabled'        => (bool) $options['enabled'],
+			'enabled'        => 1,
+			'postTypes'      => $options['post_types'],
 			'publishMode'    => $options['publish_mode'],
 			'typingInterval' => (int) $options['typing_interval'],
 		)
@@ -255,16 +423,17 @@ function apote_enqueue_editor_script() {
 	wp_set_script_translations( 'apote-editor-script', 'auto-publish-on-type-end', APOTE_PLUGIN_DIR . 'languages' );
 }
 
-add_filter( 'block_editor_settings_all', 'apote_disable_default_autosave_interval' );
+add_filter( 'block_editor_settings_all', 'apote_disable_default_autosave_interval', 10, 2 );
 /**
- * Disable standard background autosave interval when active.
+ * Disable standard background autosave interval when active for the edited post type.
  *
- * @param array $editor_settings Block editor settings.
+ * @param array                   $editor_settings Block editor settings.
+ * @param WP_Block_Editor_Context $context         Block editor context.
  * @return array
  */
-function apote_disable_default_autosave_interval( $editor_settings ) {
-	$options = apote_get_options();
-	if ( ! empty( $options['enabled'] ) ) {
+function apote_disable_default_autosave_interval( $editor_settings, $context ) {
+	$post_type = ( isset( $context->post ) && isset( $context->post->post_type ) ) ? $context->post->post_type : get_post_type();
+	if ( apote_is_enabled_for_post_type( $post_type ) ) {
 		$editor_settings['autosaveInterval'] = 31536000;
 	}
 	return $editor_settings;
@@ -272,17 +441,18 @@ function apote_disable_default_autosave_interval( $editor_settings ) {
 
 add_action( 'init', 'apote_register_concurrency_filters' );
 /**
- * Register REST API pre-insert filters for optimistic concurrency control.
+ * Register REST API pre-insert filters only for selected post types.
  */
 function apote_register_concurrency_filters() {
 	$options = apote_get_options();
-	if ( empty( $options['enabled'] ) ) {
+	if ( empty( $options['enabled'] ) || empty( $options['post_types'] ) ) {
 		return;
 	}
 
-	$post_types = get_post_types( array( 'show_in_rest' => true ), 'names' );
-	foreach ( $post_types as $post_type ) {
-		add_filter( "rest_pre_insert_{$post_type}", 'apote_check_post_concurrency', 10, 2 );
+	foreach ( $options['post_types'] as $post_type ) {
+		if ( post_type_exists( $post_type ) ) {
+			add_filter( "rest_pre_insert_{$post_type}", 'apote_check_post_concurrency', 10, 2 );
+		}
 	}
 }
 

@@ -1,58 +1,79 @@
 === Auto Publish on Type End ===
 Contributors: kuramotodaisuke
-Tags: block editor, autosave, auto publish, productivity, writing
+Tags: autosave, auto publish, block editor, gutenberg, real-time
 Requires at least: 6.2
-Tested up to: 6.9
+Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Automatically saves or publishes posts in the block editor immediately after typing stops, with IME and conflict protection.
+Automatically publishes or updates posts in the block editor as soon as you stop typing, with IME support, post-type control, and revision management.
 
 == Description ==
 
-**Auto Publish on Type End** transforms the WordPress block editor into a real-time saving and publishing environment. Instead of relying on periodic background autosaves, this plugin detects when you pause typing and immediately saves or updates your post.
+**Auto Publish on Type End** transforms the WordPress block editor into a seamless, distraction-free writing environment—similar to Google Keep or modern cloud note-taking apps. There is no need to repeatedly click "Save draft" or "Update" while writing; your content is saved or published automatically the moment you pause typing.
 
-= Who Is This For? (Important Notice) =
-
-* **Not for commercial or mission-critical sites:** When enabled (especially in real-time blogging mode), your edits bypass traditional drafts and go live immediately as you type. It is not suitable for public corporate websites, media outlets, or critical production sites where unfinished text must not be exposed.
-* **Ideal for private note-taking:** This plugin is perfect for those using a private WordPress installation as a personal notepad—much like **Google Keep**—and for anyone (like the author!) who finds clicking the "Save" or "Update" button every single time tedious.
+Designed for both real-time publishing and private personal note-taking, the plugin includes built-in safeguards to prevent broken Japanese/CJK input, database bloat, and multi-device overwrites.
 
 = Key Features =
 
-* **Instant Save / Publish on Typing Pause:** Configurable idle delay (in milliseconds) after your last keystroke to trigger an immediate save.
-* **Flexible Status Control:** Choose between updating **published posts only** (keeping drafts as drafts until you are ready) or **real-time blogging mode** (immediately publishing drafts as you write). Scheduled, private, and pending statuses are always protected from accidental publication.
-* **IME Composition Protection:** Detects active IME composition (such as Japanese, Chinese, or Korean input) and waits until characters are confirmed before saving, preventing lost keystrokes.
-* **Optimistic Concurrency Control:** Compares post modification timestamps (`post_modified_gmt`) via the REST API. If a newer edit was saved from another device or browser tab, overwriting is blocked with an HTTP 409 warning notice.
-* **Offline Detection:** Monitors browser network connectivity, pauses auto-saving while offline with a clear warning banner, and automatically syncs once reconnected.
-* **Clean Interface:** Suppresses repetitive "Post updated" snackbar popups and clears conflicting local browser autosave caches while preserving critical error alerts.
+* **Zero-Click Auto Save & Publish:** Automatically triggers saving or publishing after a customizable idle delay (default: 800 ms) once typing stops.
+* **Target Post Types Selection:** Choose exactly which post types (Posts, Pages, or custom post types) use real-time saving/publishing, leaving others untouched with standard WordPress behavior.
+* **Post Revisions Control:** Prevent database bloat caused by frequent saves by automatically disabling post revisions while real-time saving is active (or globally), while respecting existing `WP_POST_REVISIONS` settings in `wp-config.php`.
+* **Flexible Publishing Modes:**
+  * *Published posts only (Recommended):* Immediately updates already published posts while keeping drafts, scheduled, and private posts in their current status.
+  * *Publish drafts immediately:* Instantly publishes new posts and drafts as soon as you stop typing (scheduled and private statuses remain protected).
+* **IME Composition Detection:** Accurately detects Japanese, Chinese, and Korean (IME) character conversion so saves never interrupt mid-typing or break uncommitted text.
+* **Optimistic Concurrency Control:** Prevents accidental overwrites if the same post was modified more recently in another browser tab or device.
+* **Offline Protection:** Automatically pauses saving when your internet connection drops and resumes seamlessly once you are back online.
 
 == Installation ==
 
-1. Upload the `auto-publish-on-type-end` folder to the `/wp-content/plugins/` directory, or install the plugin through the WordPress plugins screen directly.
-2. Activate the plugin through the 'Plugins' screen in WordPress.
-3. Navigate to **Settings > Auto Publish** to enable the feature, choose your target post status mode, and adjust the typing idle delay (in milliseconds).
+1. Upload the `auto-publish-on-type-end` folder to the `/wp-content/plugins/` directory, or install the plugin directly through the WordPress plugins screen.
+2. Activate the plugin through the **Plugins** screen in WordPress.
+3. Go to **Settings > Auto Publish** to enable the feature and configure your preferred post types, publish mode, typing idle delay, and revision control.
 
 == Frequently Asked Questions ==
 
-= Is auto-publishing enabled immediately upon activation? =
+= Will frequent auto-saving bloat my WordPress database with hundreds of revisions? =
 
-No. For safety, the feature is disabled by default so that your workflow is not unexpectedly altered. You must enable it under **Settings > Auto Publish**.
+No, if you enable the built-in revision control. Under **Settings > Auto Publish**, select **"Disable revisions while Auto Save / Publish is enabled (Recommended)"**. If you have already disabled revisions globally via `define( 'WP_POST_REVISIONS', false );` in your `wp-config.php` file, the plugin automatically detects this and respects your configuration.
 
-= Will my drafts or scheduled posts be published accidentally? =
+= Can I use this only for blog posts or a custom post type, and exclude Pages? =
 
-By default, the plugin is set to **Published posts only**, meaning drafts remain drafts and only already-published posts are updated in real time. Scheduled (`future`), private, and pending posts are never automatically switched to public in any mode. However, if you switch to **Publish drafts immediately**, unfinished edits will go live right away—so please avoid using that mode on public commercial or critical websites.
+Yes. In **Settings > Auto Publish**, use the **Target Post Types** checkboxes to select only the post types you want to automate. Unchecked post types (such as Pages) will continue to use the standard WordPress editor behavior.
 
-= Will this create a lot of post revisions in my database? =
+= Is it safe for Japanese or other IME-based languages? =
 
-Yes. Because the post is saved every time you type and pause, WordPress will generate a massive number of post revisions, which can bloat your database. **We strongly recommend disabling post revisions completely** by adding `define( 'WP_POST_REVISIONS', false );` to your `wp-config.php` file.
+Yes. The plugin monitors `compositionstart` and `compositionend` events inside the block editor canvas, ensuring auto-save is paused while you are converting characters.
+
+= Can I use this for private personal notes? =
+
+Yes. Set a post's visibility to **Private** (or keep it as a **Draft**) and use the default *"Published posts only"* mode. Your private notes will update in real time across devices without ever becoming public.
 
 = What happens if I edit the same post on two devices at once? =
 
-The plugin checks the server's last modified timestamp before every save. If another device has saved newer changes, your current tab will block the save and display an alert so you can safely copy your text before reloading.
+The plugin checks the post's last modified timestamp (`post_modified_gmt`) before every save. If a newer version exists on the server, the save is blocked with a warning notice so your newer edits are never overwritten.
+
+== Screenshots ==
+
+1. Plugin settings page under Settings > Auto Publish, featuring post type selection, publish mode, typing delay, and revision control.
+2. Distraction-free real-time writing in the block editor without manual save clicks.
 
 == Changelog ==
 
+= 1.1.0 =
+* Added **Target Post Types** setting to choose which post types (Posts, Pages, custom post types) use real-time saving/publishing.
+* Added **Post Revisions Control** setting to dynamically disable post revisions while active (with automatic detection of `WP_POST_REVISIONS` in `wp-config.php`).
+* Scoped editor scripts, autosave interval overrides, and REST concurrency checks strictly to selected post types.
+
 = 1.0.0 =
 * Initial release.
+* Real-time save/publish on typing end with configurable idle delay.
+* IME composition detection, offline protection, and optimistic concurrency control.
+
+== Upgrade Notice ==
+
+= 1.1.0 =
+Adds per-post-type selection and built-in post revision control to prevent database bloat during real-time editing.
