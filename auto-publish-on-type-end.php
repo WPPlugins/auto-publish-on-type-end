@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Auto Publish on Type End
  * Description:       Automatically publishes or updates posts in the block editor immediately after typing stops, featuring IME composition detection, offline protection, and optimistic concurrency control.
- * Version:           1.1.0
+ * Version:           1.1.1
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Daisuke Kuramoto

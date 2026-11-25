@@ -4,7 +4,7 @@ Tags: autosave, auto publish, block editor, gutenberg, real-time
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,7 +12,7 @@ Automatically publishes or updates posts in the block editor as soon as you stop
 
 == Description ==
 
-**Auto Publish on Type End** transforms the WordPress block editor into a seamless, distraction-free writing environment—similar to Google Keep or modern cloud note-taking apps. There is no need to repeatedly click "Save draft" or "Update" while writing; your content is saved or published automatically the moment you pause typing.
+**Auto Publish on Type End** transforms the WordPress block editor into a seamless, distraction-free writing environment—similar to Google Keep, Google Docs, or modern cloud note-taking apps. There is no need to repeatedly click "Save draft" or "Update" while writing; your content is saved or published automatically the moment you pause typing.
 
 Designed for both real-time publishing and private personal note-taking, the plugin includes built-in safeguards to prevent broken Japanese/CJK input, database bloat, and multi-device overwrites.
 
@@ -48,6 +48,10 @@ Yes. In **Settings > Auto Publish**, use the **Target Post Types** checkboxes to
 
 Yes. The plugin monitors `compositionstart` and `compositionend` events inside the block editor canvas, ensuring auto-save is paused while you are converting characters.
 
+= When writing long texts in Japanese/Chinese/Korean (CJK), why does the final character or punctuation sometimes disappear? =
+
+Due to how the WordPress block editor (Gutenberg) synchronizes RichText blocks with server responses during background saves, rapid continuous typing in IME-based languages (such as Japanese, Chinese, or Korean) can occasionally cause a save request to complete right as you confirm the final punctuation (e.g., "。"), overwriting it. To prevent this, try increasing the **Typing Idle Delay** (e.g., to `1000`–`1500` ms) in **Settings > Auto Publish**, or press **Enter** to start a new paragraph block after finishing a sentence.
+
 = Can I use this for private personal notes? =
 
 Yes. Set a post's visibility to **Private** (or keep it as a **Draft**) and use the default *"Published posts only"* mode. Your private notes will update in real time across devices without ever becoming public.
@@ -63,6 +67,10 @@ The plugin checks the post's last modified timestamp (`post_modified_gmt`) befor
 
 == Changelog ==
 
+= 1.1.1 =
+* Improved IME composition handling by immediately canceling pending save timers on `compositionstart` and rescheduling cleanly on `compositionend`.
+* Added FAQ guidance for continuous CJK text input and Typing Idle Delay tuning.
+
 = 1.1.0 =
 * Added **Target Post Types** setting to choose which post types (Posts, Pages, custom post types) use real-time saving/publishing.
 * Added **Post Revisions Control** setting to dynamically disable post revisions while active (with automatic detection of `WP_POST_REVISIONS` in `wp-config.php`).
@@ -75,5 +83,5 @@ The plugin checks the post's last modified timestamp (`post_modified_gmt`) befor
 
 == Upgrade Notice ==
 
-= 1.1.0 =
-Adds per-post-type selection and built-in post revision control to prevent database bloat during real-time editing.
+= 1.1.1 =
+Improves IME composition timer handling to reduce accidental overwriting during continuous Japanese/CJK input.

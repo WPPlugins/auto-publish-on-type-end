@@ -48,6 +48,9 @@ wp.domReady( function () {
 	let isConflictDetected = false;
 	const OFFLINE_NOTICE_ID = 'apote-offline-notice';
 
+	let typingTimer = null;
+	const typingInterval = Number( config.typingInterval ) || 800;
+
 	/**
 	 * Determine whether the post should be transitioned to 'publish' or saved in its current status.
 	 * Preserves 'future' (scheduled), 'private', and 'pending' statuses in all modes.
@@ -65,6 +68,36 @@ wp.domReady( function () {
 		}
 
 		dispatch.savePost();
+	};
+
+	/**
+	 * Schedule a single debounced save/publish after typing or IME composition ends.
+	 */
+	const scheduleSave = () => {
+		clearTimeout( typingTimer );
+
+		if ( isComposing || isOffline || isConflictDetected ) {
+			return;
+		}
+
+		typingTimer = setTimeout( function () {
+			if ( isComposing || isOffline || isConflictDetected ) {
+				return;
+			}
+
+			const latestEditorSelect = wp.data.select( 'core/editor' );
+			if (
+				! latestEditorSelect ||
+				! latestEditorSelect.isEditedPostDirty() ||
+				latestEditorSelect.isSavingPost() ||
+				latestEditorSelect.isAutosavingPost()
+			) {
+				return;
+			}
+
+			const latestEditorDispatch = wp.data.dispatch( 'core/editor' );
+			triggerSaveOrPublish( latestEditorSelect, latestEditorDispatch );
+		}, typingInterval );
 	};
 
 	// --- Network Status Monitoring ---
@@ -93,6 +126,7 @@ wp.domReady( function () {
 
 	window.addEventListener( 'offline', function () {
 		isOffline = true;
+		clearTimeout( typingTimer );
 		showOfflineNotice();
 	} );
 
@@ -102,10 +136,7 @@ wp.domReady( function () {
 
 		const currentEditorSelect = wp.data.select( 'core/editor' );
 		if ( currentEditorSelect && currentEditorSelect.isEditedPostDirty() ) {
-			const currentEditorDispatch = wp.data.dispatch( 'core/editor' );
-			if ( ! isComposing ) {
-				triggerSaveOrPublish( currentEditorSelect, currentEditorDispatch );
-			}
+			scheduleSave();
 		}
 	} );
 
@@ -149,24 +180,42 @@ wp.domReady( function () {
 		return next( options );
 	} );
 
-	// --- IME Composition Detection via MutationObserver ---
+	// --- IME Composition Detection ---
 	let isComposing = false;
-	const setComposingTrue = () => {
+
+	const handleCompositionStart = () => {
 		isComposing = true;
-	};
-	const setComposingFalse = () => {
-		isComposing = false;
+		clearTimeout( typingTimer );
 	};
 
-	document.addEventListener( 'compositionstart', setComposingTrue );
-	document.addEventListener( 'compositionend', setComposingFalse );
+	const handleCompositionEnd = () => {
+		isComposing = false;
+		const currentEditorSelect = wp.data.select( 'core/editor' );
+		if ( currentEditorSelect && currentEditorSelect.isEditedPostDirty() ) {
+			scheduleSave();
+		}
+	};
+
+	const attachImeListenersToDoc = ( doc ) => {
+		if ( ! doc || ( doc.documentElement && doc.documentElement.dataset.apoteImeAttached ) ) {
+			return;
+		}
+		doc.addEventListener( 'compositionstart', handleCompositionStart, true );
+		doc.addEventListener( 'compositionend', handleCompositionEnd, true );
+		if ( doc.documentElement ) {
+			doc.documentElement.dataset.apoteImeAttached = 'true';
+		}
+	};
+
+	attachImeListenersToDoc( document );
 
 	const attachImeToEditorIframe = () => {
 		const iframe = document.querySelector( 'iframe[name="editor-canvas"]' );
-		if ( iframe && iframe.contentDocument && ! iframe.dataset.apoteImeAttached ) {
-			iframe.contentDocument.addEventListener( 'compositionstart', setComposingTrue );
-			iframe.contentDocument.addEventListener( 'compositionend', setComposingFalse );
-			iframe.dataset.apoteImeAttached = 'true';
+		if ( iframe && iframe.contentDocument ) {
+			if ( ! iframe.dataset.apoteImeAttached ) {
+				attachImeListenersToDoc( iframe.contentDocument );
+				iframe.dataset.apoteImeAttached = 'true';
+			}
 			return true;
 		}
 		return false;
@@ -184,9 +233,6 @@ wp.domReady( function () {
 	const noticesDispatch = wp.data.dispatch( 'core/notices' );
 	noticesDispatch.removeNotice( 'autosave-exists' );
 	noticesDispatch.removeNotice( 'local-autosave-exists' );
-
-	let typingTimer;
-	const typingInterval = Number( config.typingInterval ) || 800;
 
 	// State cache to prevent unnecessary work during high-frequency store updates.
 	let prevNoticeCount = 0;
@@ -214,7 +260,7 @@ wp.domReady( function () {
 			} );
 		}
 
-		// --- 2. Debounced auto-save / publish trigger ---
+		// --- 2. Debounced auto-save / publish trigger (only on state transition) ---
 		const currentEditorSelect = wp.data.select( 'core/editor' );
 		const isDirty = currentEditorSelect.isEditedPostDirty();
 		const isSaving = currentEditorSelect.isSavingPost();
@@ -223,26 +269,11 @@ wp.domReady( function () {
 		if ( isDirty === prevIsDirty && isSaving === prevIsSaving ) {
 			return;
 		}
-
 		prevIsDirty = isDirty;
 		prevIsSaving = isSaving;
 
 		if ( isDirty && ! isSaving && ! isAutosaving && ! isOffline ) {
-			clearTimeout( typingTimer );
-
-			if ( isComposing ) {
-				return;
-			}
-
-			typingTimer = setTimeout( function () {
-				if ( isComposing || isOffline ) {
-					return;
-				}
-
-				const latestEditorSelect = wp.data.select( 'core/editor' );
-				const latestEditorDispatch = wp.data.dispatch( 'core/editor' );
-				triggerSaveOrPublish( latestEditorSelect, latestEditorDispatch );
-			}, typingInterval );
+			scheduleSave();
 		}
 	} );
 } );
