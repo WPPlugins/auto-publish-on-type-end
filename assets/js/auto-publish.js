@@ -71,27 +71,44 @@ wp.domReady( function () {
 	};
 
 	/**
+	 * Check if a save operation is currently in progress.
+	 */
+	const isCurrentlySaving = ( editorSelect ) => {
+		return Boolean(
+			editorSelect &&
+			( editorSelect.isSavingPost() || editorSelect.isAutosavingPost() )
+		);
+	};
+
+	/**
 	 * Schedule a single debounced save/publish after typing or IME composition ends.
+	 * Never schedules while a save request is already in flight.
 	 */
 	const scheduleSave = () => {
 		clearTimeout( typingTimer );
 
-		if ( isComposing || isOffline || isConflictDetected ) {
+		const currentSelect = wp.data.select( 'core/editor' );
+		if (
+			isComposing ||
+			isOffline ||
+			isConflictDetected ||
+			isCurrentlySaving( currentSelect )
+		) {
 			return;
 		}
 
 		typingTimer = setTimeout( function () {
-			if ( isComposing || isOffline || isConflictDetected ) {
+			const latestEditorSelect = wp.data.select( 'core/editor' );
+			if (
+				isComposing ||
+				isOffline ||
+				isConflictDetected ||
+				isCurrentlySaving( latestEditorSelect )
+			) {
 				return;
 			}
 
-			const latestEditorSelect = wp.data.select( 'core/editor' );
-			if (
-				! latestEditorSelect ||
-				! latestEditorSelect.isEditedPostDirty() ||
-				latestEditorSelect.isSavingPost() ||
-				latestEditorSelect.isAutosavingPost()
-			) {
+			if ( ! latestEditorSelect || ! latestEditorSelect.isEditedPostDirty() ) {
 				return;
 			}
 
@@ -191,7 +208,11 @@ wp.domReady( function () {
 	const handleCompositionEnd = () => {
 		isComposing = false;
 		const currentEditorSelect = wp.data.select( 'core/editor' );
-		if ( currentEditorSelect && currentEditorSelect.isEditedPostDirty() ) {
+		if (
+			currentEditorSelect &&
+			currentEditorSelect.isEditedPostDirty() &&
+			! isCurrentlySaving( currentEditorSelect )
+		) {
 			scheduleSave();
 		}
 	};
@@ -260,20 +281,37 @@ wp.domReady( function () {
 			} );
 		}
 
-		// --- 2. Debounced auto-save / publish trigger (only on state transition) ---
+		// --- 2. Debounced auto-save / publish trigger ---
 		const currentEditorSelect = wp.data.select( 'core/editor' );
 		const isDirty = currentEditorSelect.isEditedPostDirty();
-		const isSaving = currentEditorSelect.isSavingPost();
-		const isAutosaving = currentEditorSelect.isAutosavingPost();
+		const isSaving = isCurrentlySaving( currentEditorSelect );
 
-		if ( isDirty === prevIsDirty && isSaving === prevIsSaving ) {
-			return;
-		}
+		const stateChanged = isDirty !== prevIsDirty || isSaving !== prevIsSaving;
+		const justFinishedSaving = prevIsSaving && ! isSaving;
+
 		prevIsDirty = isDirty;
 		prevIsSaving = isSaving;
 
-		if ( isDirty && ! isSaving && ! isAutosaving && ! isOffline ) {
-			scheduleSave();
+		if ( ! stateChanged ) {
+			return;
+		}
+
+		if ( isComposing || isOffline ) {
+			clearTimeout( typingTimer );
+			return;
+		}
+
+		// Do not schedule while a save request is actively in flight.
+		if ( isSaving ) {
+			clearTimeout( typingTimer );
+			return;
+		}
+
+		// Schedule when newly dirty, OR when a save just completed while unpersisted edits remain.
+		if ( isDirty || justFinishedSaving ) {
+			if ( isDirty ) {
+				scheduleSave();
+			}
 		}
 	} );
 } );

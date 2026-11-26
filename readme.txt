@@ -2,9 +2,9 @@
 Contributors: kuramotodaisuke
 Tags: autosave, auto publish, block editor, gutenberg, real-time
 Requires at least: 6.2
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.1
+Stable tag: 1.1.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,7 +12,7 @@ Automatically publishes or updates posts in the block editor as soon as you stop
 
 == Description ==
 
-**Auto Publish on Type End** transforms the WordPress block editor into a seamless, distraction-free writing environment—similar to Google Keep, Google Docs, or modern cloud note-taking apps. There is no need to repeatedly click "Save draft" or "Update" while writing; your content is saved or published automatically the moment you pause typing.
+**Auto Publish on Type End** transforms the WordPress block editor into a seamless, distraction-free writing environment—similar to Google Keep or modern cloud note-taking apps. There is no need to repeatedly click "Save draft" or "Update" while writing; your content is saved or published automatically the moment you pause typing.
 
 Designed for both real-time publishing and private personal note-taking, the plugin includes built-in safeguards to prevent broken Japanese/CJK input, database bloat, and multi-device overwrites.
 
@@ -67,6 +67,9 @@ The plugin checks the post's last modified timestamp (`post_modified_gmt`) befor
 
 == Changelog ==
 
+= 1.1.2 =
+* Prevented save timers from firing while a save request is actively in flight, and automatically rescheduled a follow-up save upon completion if unpersisted edits remain.
+
 = 1.1.1 =
 * Improved IME composition handling by immediately canceling pending save timers on `compositionstart` and rescheduling cleanly on `compositionend`.
 * Added FAQ guidance for continuous CJK text input and Typing Idle Delay tuning.
@@ -83,5 +86,5 @@ The plugin checks the post's last modified timestamp (`post_modified_gmt`) befor
 
 == Upgrade Notice ==
 
-= 1.1.1 =
-Improves IME composition timer handling to reduce accidental overwriting during continuous Japanese/CJK input.
+= 1.1.2 =
+Prevents overlapping save requests during continuous typing by queuing a follow-up save after an active request completes, further protecting trailing punctuation in CJK languages.
