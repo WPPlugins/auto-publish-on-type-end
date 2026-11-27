@@ -4,7 +4,7 @@ Tags: autosave, auto publish, block editor, gutenberg, real-time
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.2
+Stable tag: 1.1.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -35,6 +35,10 @@ Designed for both real-time publishing and private personal note-taking, the plu
 3. Go to **Settings > Auto Publish** to enable the feature and configure your preferred post types, publish mode, typing idle delay, and revision control.
 
 == Frequently Asked Questions ==
+
+= How can I be sure my changes have been properly saved? =
+
+If there are unsaved changes remaining, your browser will display its standard confirmation alert when you try to navigate away or close the page, so you will not accidentally lose your work. If you have configured a long **Typing Idle Delay**, simply wait until the delay has elapsed and the save completes, or click the standard WordPress **Save** / **Update** button manually at any time.
 
 = Will frequent auto-saving bloat my WordPress database with hundreds of revisions? =
 
@@ -67,6 +71,10 @@ The plugin checks the post's last modified timestamp (`post_modified_gmt`) befor
 
 == Changelog ==
 
+= 1.1.3 =
+* Improved debounce timer behavior so saves do not trigger while you are still typing or confirming IME conversions, waiting until typing completely stops for the configured Typing Idle Delay.
+* Added an FAQ entry explaining browser leave alerts for unsaved changes and manual saving when using long idle delays.
+
 = 1.1.2 =
 * Prevented save timers from firing while a save request is actively in flight, and automatically rescheduled a follow-up save upon completion if unpersisted edits remain.
 
@@ -86,5 +94,5 @@ The plugin checks the post's last modified timestamp (`post_modified_gmt`) befor
 
 == Upgrade Notice ==
 
-= 1.1.2 =
-Prevents overlapping save requests during continuous typing by queuing a follow-up save after an active request completes, further protecting trailing punctuation in CJK languages.
+= 1.1.3 =
+Resets the idle timer on every keystroke and IME confirmation so saving only occurs after you completely finish typing, even with long idle delay settings.

@@ -81,8 +81,22 @@ wp.domReady( function () {
 	};
 
 	/**
+	 * Build a lightweight signature of edited content to reset the idle timer on every edit.
+	 */
+	const getEditedContentSignature = ( editorSelect ) => {
+		if ( ! editorSelect || typeof editorSelect.getEditedPostAttribute !== 'function' ) {
+			return '';
+		}
+		const title = editorSelect.getEditedPostAttribute( 'title' ) || '';
+		const content = typeof editorSelect.getEditedPostContent === 'function'
+			? editorSelect.getEditedPostContent() || ''
+			: editorSelect.getEditedPostAttribute( 'content' ) || '';
+		return `${ title.length }:${ content.length }:${ content.slice( -64 ) }`;
+	};
+
+	/**
 	 * Schedule a single debounced save/publish after typing or IME composition ends.
-	 * Never schedules while a save request is already in flight.
+	 * Resets the timer whenever new edits arrive and never schedules while saving or composing.
 	 */
 	const scheduleSave = () => {
 		clearTimeout( typingTimer );
@@ -259,6 +273,7 @@ wp.domReady( function () {
 	let prevNoticeCount = 0;
 	let prevIsDirty = false;
 	let prevIsSaving = false;
+	let prevContentSignature = '';
 
 	wp.data.subscribe( function () {
 		if ( isConflictDetected ) {
@@ -285,12 +300,18 @@ wp.domReady( function () {
 		const currentEditorSelect = wp.data.select( 'core/editor' );
 		const isDirty = currentEditorSelect.isEditedPostDirty();
 		const isSaving = isCurrentlySaving( currentEditorSelect );
+		const contentSignature = getEditedContentSignature( currentEditorSelect );
 
-		const stateChanged = isDirty !== prevIsDirty || isSaving !== prevIsSaving;
 		const justFinishedSaving = prevIsSaving && ! isSaving;
+		const contentChanged = contentSignature !== prevContentSignature;
+		const stateChanged =
+			isDirty !== prevIsDirty ||
+			isSaving !== prevIsSaving ||
+			( isDirty && contentChanged );
 
 		prevIsDirty = isDirty;
 		prevIsSaving = isSaving;
+		prevContentSignature = contentSignature;
 
 		if ( ! stateChanged ) {
 			return;
@@ -307,7 +328,7 @@ wp.domReady( function () {
 			return;
 		}
 
-		// Schedule when newly dirty, OR when a save just completed while unpersisted edits remain.
+		// Reset/schedule timer whenever edits occur while dirty, or after a save finishes with remaining edits.
 		if ( isDirty || justFinishedSaving ) {
 			if ( isDirty ) {
 				scheduleSave();
