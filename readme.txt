@@ -1,5 +1,6 @@
 === Auto Publish on Type End ===
 Contributors: kuramotodaisuke
+Donate link: https://paypal.me/kuramotodaisuke
 Tags: autosave, auto publish, block editor, gutenberg, real-time
 Requires at least: 6.2
 Tested up to: 7.2
